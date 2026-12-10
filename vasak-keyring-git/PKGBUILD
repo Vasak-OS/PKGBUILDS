@@ -2,7 +2,7 @@
 
 pkgname=vasak-keyring
 pkgver=0.12.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Native Secret Service keyring (AES-256-GCM/Argon2id) with PAM auto-unlock for VasakOS"
 arch=('x86_64')
 url="https://github.com/Vasak-OS/$pkgname"
@@ -11,6 +11,19 @@ license=('GPL3')
 # the rest of the desktop so that it follows the system's colours, radius and
 # font instead of looking like a stray GTK box.
 depends=('dbus' 'pam' 'glibc' 'gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'cairo' 'gdk-pixbuf2' 'glib2' 'libsoup3' 'xdg-desktop-portal')
+# El paquete ES el Secret Service: instala el .service de activación con
+# Name=org.freedesktop.secrets y corre el demonio que toma ese nombre en el bus.
+# Sin declararlo, pacman no lo cuenta como proveedor del dep virtual: cuando algo
+# depende de `org.freedesktop.secrets` ofrece gnome-keyring, keepassxc, kwallet,
+# oo7 o chipass —y por omisión instala el primero— aunque el proveedor ya esté
+# puesto. Declararlo hace que vasak-keyring satisfaga ese dep y no se arrastre
+# otro llavero.
+provides=('org.freedesktop.secrets')
+# `conflicts` con gnome-keyring, no sólo por ser su reemplazo: los dos instalan
+# el mismo /usr/share/dbus-1/services/org.freedesktop.secrets.service, así que
+# es además un conflicto de archivo real. Tenerlos juntos deja a dos demonios
+# peleando por el mismo nombre D-Bus.
+conflicts=('gnome-keyring')
 makedepends=('git' 'cargo' 'rust' 'bun')
 source=("git+${url}.git")
 sha256sums=('SKIP')
