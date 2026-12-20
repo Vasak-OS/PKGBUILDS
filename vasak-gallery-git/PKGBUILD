@@ -1,7 +1,7 @@
 # Maintainer: Joaquin (Pato) Decima <jdecima@vasak.net.ar>
 
 pkgname=vasak-gallery
-pkgver=0.14.2
+pkgver=0.15.0
 pkgrel=1
 pkgdesc="A photo gallery application for Vasak OS, built with Tauri and Vue.js."
 arch=('x86_64')
@@ -14,6 +14,10 @@ depends=(
     'glib2'
     'gtk3'
     'hicolor-icon-theme'
+    # Decodificación de HEIF/HEIC y AVIF: en Arch, libheif enlaza directo
+    # libde265/aom/x265, así que alcanza con declararlo a él (los RAW van por
+    # rawler, Rust puro, sin dep de sistema).
+    'libheif'
     'libsoup3'
     'webkit2gtk-4.1'
     'dbus'
