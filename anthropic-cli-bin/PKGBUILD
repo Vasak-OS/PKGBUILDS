@@ -1,0 +1,54 @@
+# Maintainer: Joaquin (Pato) Decima <jdecima@vasak.net.ar>
+# CLI oficial de Anthropic (`ant`): inicia sesión contra una cuenta de Claude
+# Console por navegador (`ant auth login`) y guarda el perfil OAuth bajo
+# ~/.config/anthropic. vasak-assistant lo ofrece como "iniciar sesión con Claude"
+# (optdepend, login web); el asistente anda igual sin él, con modelo local o con
+# API key. Ver vasak-assistant#75.
+#
+# Se empaqueta en el repo de VasakOS en vez de tomarlo de AUR: instalar desde AUR
+# en la máquina de quien usa el sistema es lo que la política de la distribución
+# evita (mismo criterio que linaudit).
+#
+# Paquete binario (`-bin`): Anthropic publica el binario oficial —estático de Go,
+# `readelf -d` no muestra ningún NEEDED— en cada release, con su checksum. Se baja
+# ese binario y se verifica el sha256; no se compila (requeriría la toolchain de
+# Go sin ganar nada sobre el release oficial).
+
+pkgname=anthropic-cli-bin
+_binname=ant
+pkgver=2.23.0
+pkgrel=1
+pkgdesc="CLI oficial de Anthropic para la API de Claude (ant): login OAuth y gestión de la cuenta"
+arch=('x86_64')
+url="https://github.com/anthropics/anthropic-cli"
+license=('Apache-2.0' 'MIT')
+provides=('anthropic-cli')
+# Instala /usr/bin/ant; el Apache Ant de Java (paquete `ant`) es dueño de esa
+# misma ruta, así que no pueden coexistir. `anthropic-cli` es el nombre genérico
+# que este paquete provee, para que otro lo pida sin atarse al sufijo `-bin`.
+conflicts=('anthropic-cli' 'ant')
+# El binario es estático (sin NEEDED): no necesita bibliotecas de sistema.
+depends=()
+source=("$_binname-$pkgver.tar.gz::$url/releases/download/v$pkgver/ant_${pkgver}_linux_amd64.tar.gz")
+sha256sums=('aadc1e378bc28ee64c2fc4efbde4ab6d3b598d3688a032b658ff018b0f58f23c')
+
+package() {
+    # El tarball se expande plano en $srcdir (binario, completions/, man/, licencias).
+    install -Dm755 "$srcdir/$_binname" "$pkgdir/usr/bin/$_binname"
+
+    # Autocompletado para las tres shells, en la ruta que cada una lee.
+    install -Dm644 "$srcdir/completions/$_binname.bash" \
+        "$pkgdir/usr/share/bash-completion/completions/$_binname"
+    install -Dm644 "$srcdir/completions/$_binname.zsh" \
+        "$pkgdir/usr/share/zsh/site-functions/_$_binname"
+    install -Dm644 "$srcdir/completions/$_binname.fish" \
+        "$pkgdir/usr/share/fish/vendor_completions.d/$_binname.fish"
+
+    # Manpage.
+    install -Dm644 "$srcdir/man/man1/$_binname.1.gz" \
+        "$pkgdir/usr/share/man/man1/$_binname.1.gz"
+
+    # Las dos licencias que trae el tarball.
+    install -Dm644 "$srcdir/LICENSE"     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$srcdir/LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+}
