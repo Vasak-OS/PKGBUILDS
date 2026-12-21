@@ -30,7 +30,10 @@ depends=(
     # (vasak-keyring#55); con una anterior el ítem queda común.
     'vasak-keyring>=0.10.0'
 )
-optdepends=('ollama: local model backend used by default')
+optdepends=(
+    'ollama: local model backend used by default'
+    'anthropic-cli: inicio de sesión web (OAuth) con Claude para el backend Anthropic'
+)
 # Rust >= 1.99: Grafeo, el motor de la memoria, lo pide.
 makedepends=('git' 'cargo' 'rust>=1.99')
 source=("git+${url}.git")
