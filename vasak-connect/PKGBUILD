@@ -1,7 +1,7 @@
 # Maintainer: Joaquin (Pato) Decima <jdecima@vasak.net.ar>
 
 pkgname=vasak-connect
-pkgver=0.12.3
+pkgver=0.13.0
 pkgrel=1
 pkgdesc="Use your Android phone's apps as windows on VasakOS"
 arch=('x86_64')
@@ -122,6 +122,13 @@ package() {
         "$pkgdir/usr/lib/modprobe.d/$pkgname.conf"
     install -Dm644 "packaging/$pkgname-modules.conf" \
         "$pkgdir/usr/lib/modules-load.d/$pkgname.conf"
+
+    # El extractor de íconos que el daemon empuja al teléfono para renderizar el
+    # ícono real de cada app. Es un dex versionado; el daemon lo busca acá
+    # (ver daemon/src/icons.rs), y sin él el menú cae al ícono de tema o la
+    # inicial.
+    install -Dm644 "daemon/android/icon-extractor.dex" \
+        "$pkgdir/usr/share/$pkgname/icon-extractor.dex"
 
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
