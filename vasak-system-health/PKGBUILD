@@ -1,0 +1,96 @@
+# Maintainer: Joaquin (Pato) Decima <jdecima@vasak.net.ar>
+
+pkgname=vasak-system-health
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="VasakOS system health service: failed units and crashes over D-Bus"
+arch=('x86_64')
+url="https://github.com/Vasak-OS/$pkgname"
+license=('GPL-3.0-or-later')
+# El binario sólo enlaza glibc y gcc-libs —auditado con `readelf -d`, no con
+# `ldd`—. `zbus` habla D-Bus en Rust puro, así que no enlaza libdbus; `dbus` y
+# `systemd` son dependencias de ejecución, no de enlace: el servicio toma su
+# nombre en el bus de sistema (la política y la activación se instalan en el
+# directorio de `dbus`) y lanza `journalctl` como subproceso para leer los
+# coredumps, así que sin `systemd` no tiene de dónde sacar los crashes.
+depends=(
+    'glibc'
+    'gcc-libs'
+    'dbus'
+    'systemd'
+)
+makedepends=(
+    'git'
+    'cargo'
+    'rust'
+)
+# Como el resto de los demonios del taller (ver vasak-health-service), se
+# compila desde la cabeza de la rama por omisión y el `pkgver` se mantiene a
+# mano con cada versión: no es una receta -git, no hay `pkgver()`.
+source=("git+${url}.git")
+options=('!lto')
+sha256sums=('SKIP')
+install="$pkgname.install"
+
+# makepkg inyecta -flto global en CFLAGS/LDFLAGS, que rompe los crates que
+# compilan C o ensamblador. Cargo hace su propio LTO en el perfil release.
+
+prepare() {
+    cd "$srcdir/$pkgname"
+    # El vendoring fija cada dependencia a lo que dice el candado, que es lo que
+    # hace que dos compilaciones del mismo commit den el mismo binario.
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$srcdir/$pkgname"
+    # Un paquete no se compila para la máquina que lo compila.
+    #
+    # makepkg exporta RUSTFLAGS desde makepkg.conf, y en esta máquina de
+    # compilación /etc/makepkg.conf.d/rust.conf fija `-C target-cpu=native`. Eso
+    # compila para el CPU que está compilando: anda ahí y muere con SIGILL en
+    # cualquier equipo más viejo. `x86-64` es la línea base que todo equipo de 64
+    # bits implementa.
+    #
+    # CARGO_ENCODED_RUSTFLAGS gana sobre RUSTFLAGS en la precedencia de cargo,
+    # así que hay que sacarlo o fijar RUSTFLAGS acá se ignoraría en silencio.
+    unset CARGO_ENCODED_RUSTFLAGS
+    export RUSTFLAGS="-C opt-level=3 -C target-cpu=x86-64"
+    export CARGO_BUILD_RUSTFLAGS="$RUSTFLAGS"
+    export RUSTUP_TOOLCHAIN=stable
+    export CARGO_TARGET_DIR=target
+    cargo build --frozen --release
+}
+
+check() {
+    cd "$srcdir/$pkgname"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo test --frozen --release
+}
+
+package() {
+    cd "$srcdir/$pkgname"
+
+    # El paquete del workspace se llama `vasak-system-daemon`, pero el binario
+    # que produce es `vasak-system-health` (ver el `[[bin]]` del daemon).
+    install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+
+    # Unidad de sistema, no de usuario: las unidades fallidas y los coredumps
+    # son de la máquina, no de una sesión.
+    install -Dm644 "packaging/$pkgname.service" \
+        "$pkgdir/usr/lib/systemd/system/$pkgname.service"
+
+    # Activación por D-Bus en el bus de sistema: el servicio no corre hasta que
+    # alguien lo consulta.
+    install -Dm644 "packaging/ar.net.vasak.os.SystemHealth.service" \
+        "$pkgdir/usr/share/dbus-1/system-services/ar.net.vasak.os.SystemHealth.service"
+
+    # Política del bus de sistema: quién puede ser dueño del nombre y quién
+    # puede llamar.
+    install -Dm644 "packaging/ar.net.vasak.os.SystemHealth.conf" \
+        "$pkgdir/usr/share/dbus-1/system.d/ar.net.vasak.os.SystemHealth.conf"
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

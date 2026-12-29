@@ -1,0 +1,23 @@
+_reload() {
+    # Para que la política y la activación nuevas queden vivas sin reiniciar.
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl reload dbus 2>/dev/null || true
+}
+
+post_install() {
+    _reload
+    cat <<'MSG'
+:: El servicio de salud del sistema responde a demanda por el bus de sistema
+   (unidades fallidas y crashes); es de sólo lectura y no corre hasta que
+   alguien lo consulta.
+MSG
+}
+
+post_upgrade() {
+    _reload
+    systemctl try-restart vasak-system-health.service 2>/dev/null || true
+}
+
+pre_remove() {
+    systemctl stop vasak-system-health.service 2>/dev/null || true
+}
